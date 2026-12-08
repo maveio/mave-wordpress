@@ -4,7 +4,7 @@ Tags: video, media, block, gutenberg, upload
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.0.2
+Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -92,6 +92,11 @@ from the block settings sidebar when needed.
 2. Preview a selected Mave video and adjust player options in the block sidebar.
 
 == Changelog ==
+
+= 0.1.0 =
+* Browse folders first and move between pages with Previous and Next.
+* Keep the picker stable during loading and show a fallback for audio and missing thumbnails.
+* Paste the complete API key from Mave in the plugin settings.
 
 = 0.0.2 =
 * Automatically use the API key's space when no video location is configured.
