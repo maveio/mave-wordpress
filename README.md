@@ -1,18 +1,31 @@
+<a href="https://mave.io">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/images/mave-logo-white.svg">
+    <img src=".github/images/mave-logo.svg" alt="Mave" width="183">
+  </picture>
+</a>
+
 # Mave for WordPress
+
+### Your video library in the block editor
 
 Mave for WordPress lets editors upload, choose, and embed Mave videos from the
 WordPress block editor.
 
-## Features
+[Installation](#installation) · [Add a video](#add-a-video) ·
+[WordPress Plugin Directory](https://wordpress.org/plugins/mave-video/)
 
-- `Mave Video` block for Gutenberg.
-- Direct uploads through Mave, with the player shown only after the video is
+## From library to page
+
+- **Browse** the Mave library with folders first, search, and thumbnail previews.
+- **Upload** directly through Mave. The player appears once the video is
   playable.
-- Mave library picker with collection support.
-- Global player defaults for theme and color, with per-block overrides.
-- `[mave_video]` shortcode for classic content.
-- Server-side API key storage; editors only receive WordPress REST responses
-  and scoped upload tokens.
+- **Embed** a video with the **Mave Video** block or the `[mave_video]` shortcode.
+- **Customize** the player theme and color for the site or an individual block.
+
+[![The Mave picker in WordPress with folders, video thumbnails, and a search field.](.github/images/wordpress-library.png)](.github/images/wordpress-library.png)
+
+The screenshot uses [Mave demo footage](https://github.com/maveio/mave-drupal/blob/main/THIRD_PARTY_NOTICES.md).
 
 ## Requirements
 
@@ -28,7 +41,7 @@ WordPress block editor.
 4. Optionally set an upload target. Use a Mave collection id to scope uploads
    and make the block picker open from that collection.
 
-## Usage
+## Add a video
 
 Add a `Mave Video` block to a post or page, then choose an existing Mave video
 or upload a new one. The block renders a Mave player in the editor and on the
@@ -91,3 +104,7 @@ The plugin uses Mave services under these conditions:
 ## Development
 
 Local development instructions live in [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## License
+
+[GPL-2.0-or-later](LICENSE).

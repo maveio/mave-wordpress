@@ -4,6 +4,7 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -21,3 +22,9 @@ jobs:
       - run: node --check assets/js/editor.js && node --check assets/js/frontend.js
       - run: git ls-files -z '*.php' | xargs -0 -n 1 php -l
       - run: npm run plugin-check
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: mave-video-package
+          path: dist/mave-video-*.zip
+          if-no-files-found: error
