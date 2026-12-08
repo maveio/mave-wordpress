@@ -9,6 +9,7 @@
   var settings = window.MaveWordPress || {};
   var LIBRARY_PER_PAGE = 15;
   var SEARCH_PER_PAGE = 100;
+  var EMPTY_PAGINATION = { currentPage: 1, totalPages: 1, hasMore: false };
 
   if (settings.nonce && wp.apiFetch && wp.apiFetch.createNonceMiddleware) {
     wp.apiFetch.use(wp.apiFetch.createNonceMiddleware(settings.nonce));
@@ -55,6 +56,19 @@
       .replace('${spaceId}', spaceHash)
       .replace('{spaceId}', spaceHash)
       .replace(/\/$/, '') + '/' + encodeURIComponent(embedHash) + '/thumbnail.jpg';
+  }
+
+  function libraryThumbnailUrl(video) {
+    var poster = video.poster_image || '';
+    if (
+      video.visibility !== 'public' ||
+      !/^[a-z0-9]{15}$/i.test(video.id) ||
+      /\/thumbnail\.jpg$/.test(poster.split(/[?#]/, 1)[0])
+    ) {
+      return poster;
+    }
+
+    return thumbnailUrl(video.id) || poster;
   }
 
   function playerDefaults() {
@@ -272,15 +286,7 @@
     var _useState5 = useState([]),
       collectionPath = _useState5[0],
       setCollectionPath = _useState5[1];
-    var _useState6 = useState(1),
-      page = _useState6[0],
-      setPage = _useState6[1];
-    var _useState7 = useState({
-        currentPage: 1,
-        totalPages: 1,
-        totalItems: 0,
-        hasMore: false,
-      }),
+    var _useState7 = useState(EMPTY_PAGINATION),
       pagination = _useState7[0],
       setPagination = _useState7[1];
     var _useState8 = useState([]),
@@ -289,7 +295,13 @@
     var _useState9 = useState(false),
       searchLoading = _useState9[0],
       setSearchLoading = _useState9[1];
+    var _useState10 = useState(''),
+      searchError = _useState10[0],
+      setSearchError = _useState10[1];
+    var listRef = useRef(null);
+    var browseRequestRef = useRef(0);
     var searchRequestRef = useRef(0);
+    var searchQuery = query.trim();
 
     function currentCollection() {
       return collectionPath.length ? collectionPath[collectionPath.length - 1] : null;
@@ -332,8 +344,10 @@
       return path;
     }
 
-    function pickerPath() {
-      return videosPath(page, LIBRARY_PER_PAGE, currentCollectionId());
+    function scrollToStart() {
+      if (listRef.current) {
+        listRef.current.scrollTop = 0;
+      }
     }
 
     function fetchLibraryPage(collectionId, pageNumber, perPage) {
@@ -342,31 +356,39 @@
       });
     }
 
-    function fetchVideos() {
+    function fetchVideos(collectionId, pageNumber) {
+      var requestId = ++browseRequestRef.current;
       setLoading(true);
       setError('');
+      scrollToStart();
 
-      wp.apiFetch({
-        path: restPath(pickerPath()),
-      })
+      fetchLibraryPage(collectionId, pageNumber, LIBRARY_PER_PAGE)
         .then(function (response) {
+          if (browseRequestRef.current !== requestId) {
+            return;
+          }
+
           var data = responseData(response);
           var totalItems = nonNegativeInteger(response.total_items, data.length);
           var totalPages = Math.max(1, nonNegativeInteger(response.total_pages, Math.ceil(totalItems / LIBRARY_PER_PAGE)));
 
           setItems(data);
           setPagination({
-            currentPage: positiveInteger(response.current_page, page),
+            currentPage: positiveInteger(response.current_page, pageNumber),
             totalPages: totalPages,
-            totalItems: totalItems,
             hasMore: !!response.has_more,
           });
         })
         .catch(function (apiError) {
-          setError(apiError && apiError.message ? apiError.message : __('Could not load Mave videos.', 'mave-video'));
+          if (browseRequestRef.current === requestId) {
+            setError(apiError && apiError.message ? apiError.message : __('Could not load Mave videos.', 'mave-video'));
+            scrollToStart();
+          }
         })
         .finally(function () {
-          setLoading(false);
+          if (browseRequestRef.current === requestId) {
+            setLoading(false);
+          }
         });
     }
 
@@ -439,10 +461,14 @@
     }
 
     function fetchSearchResults(searchQuery, requestId) {
+      if (searchRequestRef.current !== requestId) {
+        return;
+      }
+
       var needle = searchQuery.toLowerCase();
 
       setSearchLoading(true);
-      setError('');
+      setSearchError('');
 
       fetchAllVideosInCollection(libraryRootCollectionId(), {})
         .then(function (allVideos) {
@@ -459,7 +485,8 @@
             return;
           }
 
-          setError(apiError && apiError.message ? apiError.message : __('Could not search Mave videos.', 'mave-video'));
+          setSearchError(apiError && apiError.message ? apiError.message : __('Could not search Mave videos.', 'mave-video'));
+          scrollToStart();
         })
         .finally(function () {
           if (searchRequestRef.current === requestId) {
@@ -469,21 +496,20 @@
     }
 
     useEffect(function () {
-      fetchVideos();
-    }, [collectionPath, page]);
+      fetchVideos(libraryRootCollectionId(), 1);
+
+      return function () {
+        browseRequestRef.current += 1;
+        searchRequestRef.current += 1;
+      };
+    }, []);
 
     useEffect(function () {
-      var searchQuery = query.trim();
-      var requestId = searchRequestRef.current + 1;
-
-      searchRequestRef.current = requestId;
-
       if (!searchQuery) {
-        setSearchItems([]);
-        setSearchLoading(false);
         return;
       }
 
+      var requestId = searchRequestRef.current;
       var timeout = setTimeout(function () {
         fetchSearchResults(searchQuery, requestId);
       }, 300);
@@ -491,7 +517,19 @@
       return function () {
         clearTimeout(timeout);
       };
-    }, [query]);
+    }, [searchQuery]);
+
+    function updateQuery(value) {
+      if (value.trim() !== searchQuery) {
+        searchRequestRef.current += 1;
+        setSearchItems([]);
+        setSearchError('');
+        setSearchLoading(Boolean(value.trim()));
+        scrollToStart();
+      }
+
+      setQuery(value);
+    }
 
     function isUploadedVideo(item) {
       return (
@@ -541,35 +579,41 @@
       [items]
     );
 
-    function openCollection(collection) {
-      setQuery('');
-      setPage(1);
-      setCollectionPath(collectionPath.concat([collection]));
+    function openPath(path) {
+      var collection = path[path.length - 1];
+      updateQuery('');
+      setCollectionPath(path);
+      setItems([]);
+      setPagination(EMPTY_PAGINATION);
+      fetchVideos(collection ? collection.id : libraryRootCollectionId(), 1);
     }
 
     function goUp() {
-      setQuery('');
-      setPage(1);
-      setCollectionPath(collectionPath.slice(0, Math.max(0, collectionPath.length - 1)));
+      openPath(collectionPath.slice(0, -1));
     }
 
     function itemThumb(item) {
       if (isCollection(item)) {
         return el(
           'span',
-          { className: 'mave-wordpress-library-thumb is-collection' },
+          { className: 'mave-wordpress-library-thumb', 'aria-hidden': true },
           wp.components.Dashicon ? el(wp.components.Dashicon, { icon: 'portfolio' }) : null
         );
       }
 
+      var poster = libraryThumbnailUrl(item);
       return el(
         'span',
-        { className: 'mave-wordpress-library-thumb' },
-        item.poster_image
+        { className: 'mave-wordpress-library-thumb', 'aria-hidden': true },
+        wp.components.Dashicon ? el(wp.components.Dashicon, { icon: 'controls-play' }) : null,
+        poster
           ? el('img', {
-              src: item.poster_image,
+              src: poster,
               alt: '',
               loading: 'lazy',
+              onError: function (event) {
+                event.currentTarget.hidden = true;
+              },
             })
           : null
       );
@@ -595,45 +639,89 @@
         );
       }
 
-      return el(
-        'span',
-        { className: 'mave-wordpress-library-meta' },
-        el('strong', null, item.name || item.id),
-        el('code', null, item.id)
-      );
+      return el('span', { className: 'mave-wordpress-library-meta' }, item.name || item.id);
     }
 
-    var currentPage = pagination.currentPage || page;
-    var totalPages = pagination.totalPages || 1;
-    var searchQuery = query.trim();
+    var currentPage = pagination.currentPage;
+    var totalPages = pagination.totalPages;
     var isSearching = '' !== searchQuery;
     var visibleItems = isSearching ? searchItems : browseItems;
     var listLoading = isSearching ? searchLoading : loading;
+    var listError = isSearching ? searchError : error;
     var hasPreviousPage = currentPage > 1;
     var hasNextPage = totalPages > 1 && (pagination.hasMore || currentPage < totalPages);
     var showPagination = !isSearching && (totalPages > 1 || currentPage > 1);
 
     function goToPreviousPage() {
-      if (hasPreviousPage) {
-        setPage(currentPage - 1);
+      if (!loading && hasPreviousPage) {
+        fetchVideos(currentCollectionId(), currentPage - 1);
       }
     }
 
     function goToNextPage() {
-      if (hasNextPage) {
-        setPage(currentPage + 1);
+      if (!loading && hasNextPage) {
+        fetchVideos(currentCollectionId(), currentPage + 1);
       }
+    }
+
+    function renderSkeleton() {
+      return el(
+        'div',
+        { className: 'mave-wordpress-library-grid', 'aria-hidden': true },
+        Array.from({ length: 12 }, function (_, index) {
+          return el('div', { className: 'mave-wordpress-skeleton', key: index });
+        })
+      );
+    }
+
+    function renderLibraryItems() {
+      if (listLoading) {
+        return renderSkeleton();
+      }
+
+      if (!visibleItems.length) {
+        return listError
+          ? null
+          : el(
+              'p',
+              { className: 'mave-wordpress-library-empty' },
+              isSearching
+                ? __('No matching videos found.', 'mave-video')
+                : __('No videos found.', 'mave-video')
+            );
+      }
+
+      return el('div', { className: 'mave-wordpress-library-grid' }, visibleItems.map(function (item) {
+        var folder = isCollection(item);
+        return el(
+          'button',
+          {
+            type: 'button',
+            className: folder ? 'mave-wordpress-library-item is-collection' : 'mave-wordpress-library-item',
+            key: item.id,
+            title: item.name || item.id,
+            onClick: function () {
+              if (folder) {
+                openPath(collectionPath.concat([item]));
+              } else {
+                props.onSelect(item);
+              }
+            },
+          },
+          itemThumb(item),
+          itemMeta(item)
+        );
+      }));
     }
 
     return el(
       'div',
       { className: 'mave-wordpress-library' },
-      el(MaveNotice, { status: 'error', message: error }),
       el(wp.components.TextControl, {
         __next40pxDefaultSize: true,
         label: __('Search all videos', 'mave-video'),
         value: query,
-        onChange: setQuery,
+        onChange: updateQuery,
       }),
       el(
         'div',
@@ -668,70 +756,57 @@
                 return;
               }
 
-              fetchVideos();
+              fetchVideos(currentCollectionId(), currentPage);
             },
             disabled: listLoading,
           },
           __('Refresh', 'mave-video')
         )
       ),
-      listLoading
-        ? el(wp.components.Spinner)
-        : el(
-            'div',
-            { className: 'mave-wordpress-library-list' },
-            visibleItems.length
-              ? visibleItems.map(function (item) {
-                  return el(
-                    'button',
-                    {
-                      type: 'button',
-                      className: isCollection(item)
-                        ? 'mave-wordpress-library-item is-collection'
-                        : 'mave-wordpress-library-item',
-                      key: item.id,
-                      onClick: function () {
-                        if (isCollection(item)) {
-                          openCollection(item);
-                          return;
-                        }
-
-                        props.onSelect(item);
-                      },
-                    },
-                    itemThumb(item),
-                    itemMeta(item)
-                  );
-                })
-              : el(
-                  'p',
-                  { className: 'mave-wordpress-library-empty' },
-                  isSearching
-                    ? __('No matching videos found.', 'mave-video')
-                    : __('No videos found.', 'mave-video')
-                )
-          ),
-      showPagination
-        ? el(
-            'div',
-            { className: 'mave-wordpress-library-pagination' },
-            el(
-              wp.components.Button,
-              { variant: 'secondary', onClick: goToPreviousPage, disabled: loading || !hasPreviousPage },
-              __('Previous', 'mave-video')
-            ),
-            el(
-              'span',
-              { className: 'mave-wordpress-library-pagination-label' },
-              sprintf(__('Page %1$d of %2$d', 'mave-video'), currentPage, totalPages)
-            ),
-            el(
-              wp.components.Button,
-              { variant: 'secondary', onClick: goToNextPage, disabled: loading || !hasNextPage },
-              __('Next', 'mave-video')
+      el(
+        'div',
+        { className: 'mave-wordpress-library-results' },
+        el(
+          'span',
+          { className: 'screen-reader-text', role: 'status' },
+          listLoading
+            ? isSearching
+              ? __('Searching for videos…', 'mave-video')
+              : __('Loading videos…', 'mave-video')
+            : ''
+        ),
+        el(
+          'div',
+          { className: 'mave-wordpress-library-list', ref: listRef, 'aria-busy': listLoading },
+          listError ? el(MaveNotice, { status: 'error', message: listError }) : null,
+          renderLibraryItems()
+        )
+      ),
+      el(
+        'div',
+        { className: 'mave-wordpress-library-footer' },
+        showPagination
+          ? el(
+              'nav',
+              { className: 'mave-wordpress-library-pagination', 'aria-label': __('Library pages', 'mave-video') },
+              el(
+                wp.components.Button,
+                { variant: 'secondary', onClick: goToPreviousPage, 'aria-disabled': loading || !hasPreviousPage },
+                __('Previous', 'mave-video')
+              ),
+              el(
+                'span',
+                { className: 'mave-wordpress-library-pagination-label', 'aria-live': 'polite' },
+                sprintf(__('Page %1$d of %2$d', 'mave-video'), currentPage, totalPages)
+              ),
+              el(
+                wp.components.Button,
+                { variant: 'secondary', onClick: goToNextPage, 'aria-disabled': loading || !hasNextPage },
+                __('Next', 'mave-video')
+              )
             )
-          )
-        : null
+          : null
+      )
     );
   }
 
@@ -1251,7 +1326,7 @@
       setAttributes({
         embedId: video.id,
         videoName: video.name || video.id,
-        posterImage: video.poster_image || '',
+        posterImage: libraryThumbnailUrl(video),
       });
     }
 

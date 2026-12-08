@@ -61,3 +61,19 @@ Stop the Plugin Check environment when you no longer need it:
 ```bash
 npm run plugin-check:stop
 ```
+
+## Release on WordPress.org
+
+Update the plugin version and constant in `mave-wordpress.php`, the stable tag
+and changelog in `readme.txt`, and the npm version with
+`npm version VERSION --no-git-tag-version`. Tag the reviewed commit on `main`
+with that version.
+
+Run [WordPress.org release](.github/workflows/release.yml) on the tag. Leave
+**Publish** unchecked to run Plugin Check and download the resulting ZIP. Turn
+**Publish** on to send that same checked package to the `mave-video` SVN
+repository. Confirm the release on WordPress.org if prompted.
+
+The `wordpress-org` GitHub environment needs two secrets once, `SVN_USERNAME`
+and `SVN_PASSWORD`. Use a plugin committer's WordPress.org username and
+dedicated SVN password.

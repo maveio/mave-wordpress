@@ -152,28 +152,7 @@ final class Mave_WordPress
     {
         $settings = self::settings();
 
-        return !empty($settings['api_key']);
-    }
-
-    public static function normalize_api_key($api_key)
-    {
-        $api_key = trim((string) $api_key);
-
-        if ('' === $api_key) {
-            return '';
-        }
-
-        $decoded = base64_decode($api_key, true);
-
-        if (false !== $decoded && false !== strpos($decoded, ':')) {
-            return $api_key;
-        }
-
-        if (false !== strpos($api_key, ':')) {
-            return base64_encode($api_key);
-        }
-
-        return $api_key;
+        return '' !== trim((string) $settings['api_key']);
     }
 
     public static function components_config()
