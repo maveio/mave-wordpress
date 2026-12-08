@@ -24,7 +24,7 @@ WordPress block editor.
 
 1. Install and activate the plugin in WordPress.
 2. Open `Settings > Mave`.
-3. Paste your Mave API key.
+3. Paste the complete API key copied from Mave.
 4. Optionally set an upload target. Use a Mave collection id to scope uploads
    and make the block picker open from that collection.
 

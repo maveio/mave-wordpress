@@ -27,6 +27,20 @@
     "docker:plugin:activate": "wp-env run cli wp plugin activate mave-wordpress"
   },
   "devDependencies": {
-    "@wordpress/env": "latest"
+    "@wordpress/env": "12.3.0"
+  },
+  "overrides": {
+    "@wordpress/env": {
+      "rimraf": "^6.1.4"
+    },
+    "@wp-playground/cli": {
+      "express": "^4.22.3"
+    },
+    "@php-wasm/node": {
+      "ws": "^8.23.1"
+    },
+    "@php-wasm/xdebug-bridge": {
+      "ws": "^8.23.1"
+    }
   }
 }

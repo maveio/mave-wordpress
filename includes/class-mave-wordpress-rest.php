@@ -59,7 +59,10 @@ final class Mave_WordPress_Rest
             }
         }
 
-        $response = (new Mave_WordPress_Api_Client())->list_videos($params);
+        $client = new Mave_WordPress_Api_Client();
+        $response = 'true' === $params['show_collections']
+            ? $client->library_page($params)
+            : $client->list_videos($params);
 
         if (is_wp_error($response)) {
             return $response;
@@ -71,7 +74,7 @@ final class Mave_WordPress_Rest
     public function create_upload_token(WP_REST_Request $request)
     {
         $settings = Mave_WordPress::settings();
-        $api_key = Mave_WordPress::normalize_api_key($settings['api_key']);
+        $api_key = trim((string) $settings['api_key']);
 
         if ('' === $api_key) {
             return new WP_Error(

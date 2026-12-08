@@ -8,7 +8,7 @@ final class Mave_WordPress_JWT
 {
     public static function sign_api_key($display_api_key, $subject, $max_age = 7200, $claims = array())
     {
-        $display_api_key = Mave_WordPress::normalize_api_key($display_api_key);
+        $display_api_key = trim((string) $display_api_key);
         $subject = trim((string) $subject);
         $max_age = max(60, min(86400, (int) $max_age));
 

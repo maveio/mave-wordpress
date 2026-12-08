@@ -44,7 +44,7 @@ final class Mave_WordPress_Settings
         $next = $defaults;
 
         $api_key = isset($input['api_key']) ? trim((string) $input['api_key']) : '';
-        $next['api_key'] = '' === $api_key ? $existing['api_key'] : Mave_WordPress::normalize_api_key($api_key);
+        $next['api_key'] = '' === $api_key ? $existing['api_key'] : $api_key;
         $upload_subject = isset($input['upload_subject']) ? trim((string) $input['upload_subject']) : '';
         $next['upload_subject'] = Mave_WordPress::sanitize_upload_subject($upload_subject);
 
@@ -82,7 +82,7 @@ final class Mave_WordPress_Settings
         <div class="wrap">
             <h1><?php esc_html_e('Mave', 'mave-video'); ?></h1>
             <p>
-                <?php esc_html_e('Paste a Mave API key to use Mave uploads and players in the block editor.', 'mave-video'); ?>
+                <?php esc_html_e('Paste the complete API key copied from Mave to browse and upload videos in the block editor.', 'mave-video'); ?>
             </p>
             <p>
                 <?php
